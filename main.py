@@ -1,3 +1,4 @@
+import heapq
 import os
 import sys
 sys.setrecursionlimit(10000)
@@ -47,7 +48,12 @@ def solve_one(U, masks):
         co[e] = u
     pack_order = sorted(range(U), key=lambda e: co[e].bit_count())
 
+    pack_cache = {}
+
     def packing(uncovered):
+        hit = pack_cache.get(uncovered)
+        if hit is not None:
+            return hit
         blocked = 0
         cnt = 0
         for e in pack_order:
@@ -55,13 +61,16 @@ def solve_one(U, masks):
             if uncovered & bit and not blocked & bit:
                 cnt += 1
                 blocked |= co[e]
+        pack_cache[uncovered] = cnt
         return cnt
 
-    def greedy(seed):
+    def greedy(seed, cap=None):
         uncovered = full
         cnt = 0
         x = seed
         while uncovered:
+            if cap is not None and cnt >= cap:
+                return cnt
             bi = -1
             bg = -1
             for i, m in enumerate(ms):
@@ -87,7 +96,7 @@ def solve_one(U, masks):
         return best
     # A few randomized greedy runs to tighten the upper bound.
     for seed in range(1, 9):
-        c = greedy(seed * 2654435761 & 0x7fffffff)
+        c = greedy(seed * 2654435761 & 0x7fffffff, cap=best)
         if c < best:
             best = c
             if best <= lb:
@@ -125,8 +134,8 @@ def solve_one(U, masks):
         if packing(uncovered) > slots:
             fail[uncovered] = slots
             return False
-        gains = sorted(((m & uncovered).bit_count() for m in ms), reverse=True)
-        if sum(gains[:slots]) < uncovered.bit_count():
+        top = heapq.nlargest(slots, ((m & uncovered).bit_count() for m in ms))
+        if sum(top) < uncovered.bit_count():
             fail[uncovered] = slots
             return False
         # Candidate resulting masks, best (smallest) first, dominated removed.
